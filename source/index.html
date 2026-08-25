@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>اتاق تاریک</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            touch-action: none;
+            cursor: none;
+            width: 100vw;
+            height: 100vh;
+        }
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .glitch-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.05s;
+            background: rgba(255, 0, 0, 0.05);
+            mix-blend-mode: overlay;
+        }
+        .glitch-overlay.active {
+            opacity: 1;
+        }
+        #jumpscare-text {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 4;
+            pointer-events: none;
+            font-size: clamp(3rem, 10vw, 7rem);
+            font-weight: 900;
+            color: #ff0000;
+            text-shadow: 0 0 30px rgba(255, 0, 0, 0.8), 0 0 60px rgba(255, 0, 0, 0.5), 0 0 120px rgba(255, 0, 0, 0.3);
+            opacity: 0;
+            font-family: 'Arial Black', Arial, sans-serif;
+            letter-spacing: 4px;
+            text-align: center;
+            line-height: 1.2;
+        }
+        #jumpscare-text .sub {
+            font-size: clamp(1.2rem, 3vw, 2.5rem);
+            color: #cc0000;
+            text-shadow: 0 0 20px rgba(200, 0, 0, 0.6);
+            font-weight: 400;
+            display: block;
+            margin-top: 10px;
+            opacity: 0.8;
+            letter-spacing: 2px;
+        }
+        #jumpscare-text.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            animation: textPulse 0.3s ease-out;
+        }
+        @keyframes textPulse {
+            0% {
+                transform: translate(-50%, -50%) scale(0) rotate(-5deg);
+                opacity: 0;
+            }
+            30% {
+                transform: translate(-50%, -50%) scale(1.3) rotate(2deg);
+                opacity: 1;
+            }
+            60% {
+                transform: translate(-50%, -50%) scale(0.9) rotate(-1deg);
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+        #heartbeat-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 5;
+            pointer-events: none;
+            color: rgba(255, 0, 0, 0.6);
+            font-size: 14px;
+            font-family: monospace;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+        #start-btn {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            padding: 18px 48px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            background: rgba(40, 40, 50, 0.9);
+            color: #ddd;
+            border: 2px solid rgba(100, 100, 120, 0.5);
+            border-radius: 12px;
+            cursor: pointer;
+            pointer-events: all;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+        }
+        #start-btn:hover {
+            background: rgba(60, 60, 80, 0.9);
+            border-color: rgba(200, 200, 220, 0.6);
+            transform: translate(-50%, -50%) scale(1.05);
+            box-shadow: 0 0 60px rgba(100, 100, 150, 0.3);
+        }
+        #start-btn:active {
+            transform: translate(-50%, -50%) scale(0.95);
+        }
+        #end-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            background: rgba(0, 0, 0, 0.92);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            pointer-events: all;
+            backdrop-filter: blur(20px);
+        }
+        #end-screen .title {
+            font-size: clamp(3rem, 10vw, 6rem);
+            font-weight: 900;
+            color: #ff2200;
+            text-shadow: 0 0 40px rgba(255, 0, 0, 0.5), 0 0 80px rgba(255, 0, 0, 0.2);
+            font-family: 'Arial Black', Arial, sans-serif;
+            animation: endPulse 1.5s ease-in-out infinite;
+        }
+        #end-screen .sub {
+            font-size: clamp(1.2rem, 3vw, 2.5rem);
+            color: #aa2222;
+            margin-top: 15px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            opacity: 0.8;
+            letter-spacing: 3px;
+        }
+        #end-screen .emoji {
+            font-size: clamp(3rem, 8vw, 5rem);
+            margin-top: 20px;
+            opacity: 0.6;
+        }
+        @keyframes endPulse {
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.05);
+                opacity: 0.9;
+            }
+        }
+        #vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.7) 100%);
+        }
+        #scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px);
+            opacity: 0.3;
+        }
+        .flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 6;
+            pointer-events: none;
+            background: white;
+            opacity: 0;
+            transition: opacity 0.05s;
+        }
+        .flash.active {
+            opacity: 0.8;
+            animation: flashAnim 0.15s ease-out;
+        }
+        @keyframes flashAnim {
+            0% {
+                opacity: 0.9;
+            }
+            100% {
+                opacity: 0;
+            }
+        }
+        #noise-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0.04;
+            background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJmIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjc0IiBudW1PY3RhdmVzPSIzIiAvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNmKSIgb3BhY2l0eT0iMC4xIiAvPjwvc3ZnPg==');
+            background-repeat: repeat;
+            background-size: 300px 300px;
+            mix-blend-mode: overlay;
+        }
+        @media (max-width: 600px) {
+            #start-btn {
+                padding: 14px 32px;
+                font-size: 1rem;
+            }
+            #jumpscare-text {
+                font-size: clamp(2rem, 8vw, 4rem);
+            }
+            #jumpscare-text .sub {
+                font-size: clamp(0.9rem, 2.5vw, 1.8rem);
+            }
+        }
+        /* Loading */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 50;
+            background: #0a0a0f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            transition: opacity 0.8s ease;
+        }
+        #loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #loading .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.05);
+            border-top-color: rgba(200, 50, 50, 0.6);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        #loading .text {
+            color: rgba(255, 255, 255, 0.3);
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 20px;
+            letter-spacing: 3px;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading">
+        <div class="spinner"></div>
+        <div class="text">در حال بارگذاری...</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="vignette"></div>
+    <div id="scanlines"></div>
+    <div id="noise-overlay"></div>
+
+    <div class="glitch-overlay" id="glitchOverlay"></div>
+
+    <div id="overlay">
+        <div id="jumpscare-text">
+            من رضا هستم!
+            <span class="sub">👁️</span>
+        </div>
+    </div>
+
+    <div class="flash" id="flash"></div>
+
+    <div id="heartbeat-indicator">❤️</div>
+
+    <button id="start-btn">✦ وارد شو ✦</button>
+
+    <div id="end-screen">
+        <div class="title">ترسیدی؟ 😈</div>
+        <div class="sub">رضا اینجا بود...</div>
+        <div class="emoji">👻</div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+        import { RGBShiftShader } from 'three/addons/shaders/RGBShiftShader.js';
+
+        // ─── DOM refs ───
+        const container = document.getElementById('canvas-container');
+        const startBtn = document.getElementById('start-btn');
+        const endScreen = document.getElementById('end-screen');
+        const jumpscareText = document.getElementById('jumpscare-text');
+        const flash = document.getElementById('flash');
+        const glitchOverlay = document.getElementById('glitchOverlay');
+        const heartbeatIndicator = document.getElementById('heartbeat-indicator');
+        const loading = document.getElementById('loading');
+
+        // ─── Audio Context ───
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        // ─── Sound generators ───
+        class SoundEngine {
+            constructor(ctx) {
+                this.ctx = ctx;
+                this.oscillators = [];
+                this.gainNodes = [];
+            }
+
+            createNoise(duration, volume = 0.3, frequency = 200) {
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * volume * Math.exp(-i / (bufferSize * 0.3));
+                }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.value = volume;
+                source.connect(gain);
+                gain.connect(this.ctx.destination);
+                source.start();
+                return { source, gain };
+            }
+
+            createTone(freq, duration, volume = 0.3, type = 'sawtooth', attack = 0.01, release = 0.1) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(volume, this.ctx.currentTime + attack);
+                gain.gain.setValueAtTime(volume, this.ctx.currentTime + duration - release);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+                return { osc, gain };
+            }
+
+            createWind(duration = 10) {
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                let phase = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    phase += 0.001 + Math.random() * 0.005;
+                    const noise = Math.random() * 2 - 1;
+                    const mod = Math.sin(phase * 0.3) * 0.5 + 0.5;
+                    data[i] = noise * 0.15 * mod * (0.5 + 0.5 * Math.sin(i / 1000));
+                }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                source.loop = true;
+                const gain = this.ctx.createGain();
+                gain.gain.value = 0.12;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 400;
+                source.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                source.start();
+                return { source, gain, filter };
+            }
+
+            createHeartbeat(bpm = 80) {
+                const interval = 60 / bpm;
+                let isRunning = true;
+                let timeoutId = null;
+
+                const beat = () => {
+                    if (!isRunning) return;
+                    // Kick drum-like sound
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(60, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.08);
+                    gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.12);
+
+                    // Second beat (slightly softer)
+                    setTimeout(() => {
+                        if (!isRunning) return;
+                        const osc2 = this.ctx.createOscillator();
+                        const gain2 = this.ctx.createGain();
+                        osc2.type = 'sine';
+                        osc2.frequency.setValueAtTime(55, this.ctx.currentTime);
+                        osc2.frequency.exponentialRampToValueAtTime(25, this.ctx.currentTime + 0.06);
+                        gain2.gain.setValueAtTime(0.25, this.ctx.currentTime);
+                        gain2.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+                        osc2.connect(gain2);
+                        gain2.connect(this.ctx.destination);
+                        osc2.start();
+                        osc2.stop(this.ctx.currentTime + 0.1);
+                    }, interval * 0.5 * 1000);
+
+                    timeoutId = setTimeout(beat, interval * 1000);
+                };
+
+                beat();
+
+                return {
+                    stop: () => {
+                        isRunning = false;
+                        if (timeoutId) clearTimeout(timeoutId);
+                    }
+                };
+            }
+
+            createBreath(duration = 3) {
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const env = Math.sin(i / bufferSize * Math.PI) * 0.8 + 0.2;
+                    const noise = (Math.random() * 2 - 1) * 0.3;
+                    const mod = Math.sin(i / 200) * 0.5 + 0.5;
+                    data[i] = noise * env * mod * 0.25;
+                }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                source.loop = true;
+                const gain = this.ctx.createGain();
+                gain.gain.value = 0.08;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 800;
+                filter.Q.value = 0.5;
+                source.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                source.start();
+                return { source, gain, filter };
+            }
+
+            createFootstep(volume = 0.15) {
+                const bufferSize = this.ctx.sampleRate * 0.15;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const env = Math.exp(-i / (bufferSize * 0.3));
+                    const noise = (Math.random() * 2 - 1) * 0.8;
+                    data[i] = noise * env * 0.7;
+                }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.value = volume;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 600;
+                source.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                source.start();
+                return { source, gain };
+            }
+
+            createScream(volume = 0.7) {
+                const duration = 0.8;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const t = i / bufferSize;
+                    const env = Math.exp(-t * 4) * 0.8 + 0.2;
+                    const noise = (Math.random() * 2 - 1) * 0.6;
+                    const pitch = 800 + Math.sin(t * 30) * 400 + t * 600;
+                    const osc = Math.sin(i / this.ctx.sampleRate * pitch * 2 * Math.PI) * 0.5;
+                    const osc2 = Math.sin(i / this.ctx.sampleRate * (pitch * 1.5) * 2 * Math.PI) * 0.3;
+                    const osc3 = Math.sin(i / this.ctx.sampleRate * (pitch * 0.7) * 2 * Math.PI) * 0.2;
+                    data[i] = (osc + osc2 + osc3 + noise * 0.4) * env * volume;
+                }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.value = volume;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1200;
+                filter.Q.value = 0.8;
+                const distortion = this.ctx.createWaveShaper();
+                distortion.curve = (v) => Math.tanh(v * 2.5);
+                source.connect(filter);
+                filter.connect(distortion);
+                distortion.connect(gain);
+                gain.connect(this.ctx.destination);
+                source.start();
+                return { source, gain, filter };
+            }
+
+            createBassImpact(volume = 0.9) {
+                const duration = 0.4;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const t = i / bufferSize;
+                    const env = Math.exp(-t * 6);
+                    const freq = 60 + Math.exp(-t * 15) * 40;
+                    const osc = Math.sin(i / this.ctx.sampleRate * freq * 2 * Math.PI) * 0.7;
+                    const osc2 = Math.sin(i / this.ctx.sampleRate * (freq * 0.5) * 2 * Math.PI) * 0.3;
+                    const noise = (Math.random() * 2 - 1) * 0.2 * env;
+                    data[i] = (osc + osc2 + noise) * env * volume;
+                }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.value = volume;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 150;
+                source.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                source.start();
+                return { source, gain, filter };
+            }
+
+            createGlitchSound(volume = 0.3) {
+                const duration = 0.1 + Math.random() * 0.1;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const t = i / bufferSize;
+                    const env = Math.exp(-t * 8);
+                    const noise = (Math.random() * 2 - 1) * 0.8;
+                    const freq = 300 + Math.random() * 1200;
+                    const osc = Math.sin(i / this.ctx.sampleRate * freq * 2 * Math.PI) * 0.5;
+                    data[i] = (osc + noise * 0.5) * env * volume;
+                }
+                const source = this.ctx.createBufferSource();
+                source.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.value = volume;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 800;
+                filter.Q.value = 1.5;
+                source.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                source.start();
+                return { source, gain, filter };
+            }
+
+            createDistortedVoice(phrase = 'من رضا هستم!', duration = 1.5, volume = 0.5) {
+                // Use speech synthesis for the voice
+                const utterance = new SpeechSynthesisUtterance(phrase);
+                utterance.lang = 'fa-IR';
+                utterance.rate = 0.6;
+                utterance.pitch = 0.4;
+                utterance.volume = 0.8;
+                utterance.voice = speechSynthesis.getVoices().find(v => v.lang.includes('fa')) ||
+                    speechSynthesis.getVoices().find(v => v.lang.includes('ar')) ||
+                    speechSynthesis.getVoices()[0];
+
+                // We'll also add distortion via Web Audio
+                const source = this.ctx.createMediaStreamSource(
+                    new MediaStream()
+                );
+
+                // Actually, we can't easily capture speech synthesis output
+                // So let's use a workaround: play the speech and add a separate distorted tone
+
+                speechSynthesis.speak(utterance);
+
+                // Add a distorted background drone
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.value = 80;
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, this.ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime + duration - 0.3);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + duration);
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 200;
+                filter.Q.value = 2;
+
+                const distortion = this.ctx.createWaveShaper();
+                distortion.curve = (v) => Math.tanh(v * 3);
+
+                const gain2 = this.ctx.createGain();
+                gain2.gain.value = 0.4;
+
+                osc.connect(filter);
+                filter.connect(distortion);
+                distortion.connect(gain2);
+                gain2.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+
+                // Add some noise bursts
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        const noise = this.createNoise(0.05, 0.1);
+                    }, (i / 3) * duration * 1000);
+                }
+
+                return { utterance, osc, gain: gain2 };
+            }
+        }
+
+        // ─── Three.js Setup ───
+        let scene, camera, renderer, composer;
+        let room, fogParticles;
+        let faceMesh = null;
+        let faceTexture = null;
+        let isJumpscareTriggered = false;
+        let isExperienceRunning = false;
+        let isJumpscareDone = false;
+        let clock = new THREE.Clock();
+
+        // Sound engine
+        let soundEngine = null;
+        let windSound = null;
+        let heartbeat = null;
+        let breathSound = null;
+        let ambientGain = null;
+
+        // State
+        let tensionLevel = 0;
+        let fakeScareCount = 0;
+        let jumpscareTimer = null;
+        let fakeScareTimers = [];
+        let tensionInterval = null;
+        let cameraOffset = new THREE.Vector3(0, 0, 0);
+        let cameraTarget = new THREE.Vector3(0, 0, -2);
+        let cameraSway = 0;
+        let roomRotation = 0;
+
+        // ─── Generate Scary Face Texture ───
+        function generateFaceTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            // Dark background
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            // Face base - pale, sickly
+            const cx = 512,
+                cy = 480,
+                r = 280;
+
+            // Face shadow
+            const grad = ctx.createRadialGradient(cx - 40, cy - 60, 50, cx, cy, r + 50);
+            grad.addColorStop(0, '#4a3a3a');
+            grad.addColorStop(0.3, '#3a2a2a');
+            grad.addColorStop(0.6, '#2a1a1a');
+            grad.addColorStop(1, '#0a0a0a');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, r + 20, r + 30, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Face shape
+            const faceGrad = ctx.createRadialGradient(cx - 40, cy - 80, 30, cx, cy, r);
+            faceGrad.addColorStop(0, '#5a4a3a');
+            faceGrad.addColorStop(0.4, '#4a3a2a');
+            faceGrad.addColorStop(0.7, '#3a2a1a');
+            faceGrad.addColorStop(1, '#1a0a0a');
+            ctx.fillStyle = faceGrad;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, r, r + 20, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Skin details - veins
+            ctx.strokeStyle = 'rgba(80, 40, 40, 0.3)';
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 40 + Math.random() * 150;
+                const x = cx + Math.cos(angle) * dist;
+                const y = cy + Math.sin(angle) * dist * 0.8;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                const endX = x + (Math.random() - 0.5) * 60;
+                const endY = y + (Math.random() - 0.5) * 60;
+                ctx.quadraticCurveTo(
+                    x + (Math.random() - 0.5) * 40,
+                    y + (Math.random() - 0.5) * 40,
+                    endX, endY
+                );
+                ctx.stroke();
+            }
+
+            // Eyes - very scary, wide
+            const eyeY = cy - 40;
+            const eyeSpacing = 90;
+
+            // Left eye - red sclera
+            ctx.fillStyle = '#2a0a0a';
+            ctx.beginPath();
+            ctx.ellipse(cx - eyeSpacing, eyeY, 55, 45, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Left eye - dark pupil with red glow
+            const eyeGrad = ctx.createRadialGradient(cx - eyeSpacing - 5, eyeY - 5, 5, cx - eyeSpacing, eyeY, 40);
+            eyeGrad.addColorStop(0, '#ff2200');
+            eyeGrad.addColorStop(0.3, '#cc0000');
+            eyeGrad.addColorStop(0.6, '#440000');
+            eyeGrad.addColorStop(1, '#220000');
+            ctx.fillStyle = eyeGrad;
+            ctx.beginPath();
+            ctx.ellipse(cx - eyeSpacing, eyeY, 40, 35, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Left eye - pupil
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(cx - eyeSpacing + 3, eyeY + 2, 20, 0, Math.PI * 2);
+            ctx.fill();
+            // Red reflection
+            ctx.fillStyle = 'rgba(255, 50, 0, 0.4)';
+            ctx.beginPath();
+            ctx.arc(cx - eyeSpacing + 8, eyeY - 8, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Right eye
+            ctx.fillStyle = '#2a0a0a';
+            ctx.beginPath();
+            ctx.ellipse(cx + eyeSpacing, eyeY, 55, 45, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const eyeGrad2 = ctx.createRadialGradient(cx + eyeSpacing + 5, eyeY - 5, 5, cx + eyeSpacing, eyeY, 40);
+            eyeGrad2.addColorStop(0, '#ff2200');
+            eyeGrad2.addColorStop(0.3, '#cc0000');
+            eyeGrad2.addColorStop(0.6, '#440000');
+            eyeGrad2.addColorStop(1, '#220000');
+            ctx.fillStyle = eyeGrad2;
+            ctx.beginPath();
+            ctx.ellipse(cx + eyeSpacing, eyeY, 40, 35, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(cx + eyeSpacing - 3, eyeY + 2, 20, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 50, 0, 0.4)';
+            ctx.beginPath();
+            ctx.arc(cx + eyeSpacing - 8, eyeY - 8, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Dark circles under eyes
+            ctx.fillStyle = 'rgba(30, 0, 0, 0.5)';
+            ctx.beginPath();
+            ctx.ellipse(cx - eyeSpacing, eyeY + 40, 50, 25, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(cx + eyeSpacing, eyeY + 40, 50, 25, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mouth - wide open, screaming
+            const mouthY = cy + 90;
+            ctx.fillStyle = '#0a0000';
+            ctx.beginPath();
+            ctx.ellipse(cx, mouthY, 90, 65, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Teeth - top
+            ctx.fillStyle = '#3a2a1a';
+            for (let i = -70; i <= 70; i += 20) {
+                const w = 12 + Math.random() * 8;
+                const h = 20 + Math.random() * 12;
+                ctx.fillStyle = '#4a3a2a';
+                ctx.beginPath();
+                ctx.rect(cx + i - w / 2, mouthY - 45, w, h);
+                ctx.fill();
+                ctx.fillStyle = '#3a2a1a';
+                ctx.beginPath();
+                ctx.rect(cx + i - w / 2 + 2, mouthY - 43, w - 4, h - 4);
+                ctx.fill();
+                // Sharp tips
+                ctx.fillStyle = '#5a4a3a';
+                ctx.beginPath();
+                ctx.moveTo(cx + i - w / 2, mouthY - 45);
+                ctx.lineTo(cx + i, mouthY - 55);
+                ctx.lineTo(cx + i + w / 2, mouthY - 45);
+                ctx.fill();
+            }
+
+            // Teeth - bottom
+            for (let i = -60; i <= 60; i += 18) {
+                const w = 10 + Math.random() * 8;
+                const h = 15 + Math.random() * 10;
+                ctx.fillStyle = '#3a2a1a';
+                ctx.beginPath();
+                ctx.rect(cx + i - w / 2, mouthY + 15, w, h);
+                ctx.fill();
+                ctx.fillStyle = '#2a1a0a';
+                ctx.beginPath();
+                ctx.rect(cx + i - w / 2 + 2, mouthY + 17, w - 4, h - 4);
+                ctx.fill();
+            }
+
+            // Tongue
+            ctx.fillStyle = '#4a1a1a';
+            ctx.beginPath();
+            ctx.ellipse(cx, mouthY + 10, 35, 25, 0, 0, Math.PI);
+            ctx.fill();
+            ctx.fillStyle = '#5a2a2a';
+            ctx.beginPath();
+            ctx.ellipse(cx, mouthY + 12, 25, 18, 0, 0, Math.PI);
+            ctx.fill();
+
+            // Blood / drool
+            ctx.fillStyle = 'rgba(100, 0, 0, 0.4)';
+            for (let i = 0; i < 8; i++) {
+                const bx = cx + (Math.random() - 0.5) * 120;
+                const by = mouthY + 40 + Math.random() * 30;
+                ctx.beginPath();
+                ctx.ellipse(bx, by, 3 + Math.random() * 6, 8 + Math.random() * 12, Math.random() * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Wrinkles and scars
+            ctx.strokeStyle = 'rgba(60, 30, 20, 0.4)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 15; i++) {
+                const x = cx + (Math.random() - 0.5) * 300;
+                const y = cy + (Math.random() - 0.5) * 250;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.quadraticCurveTo(
+                    x + (Math.random() - 0.5) * 40,
+                    y + (Math.random() - 0.5) * 30,
+                    x + (Math.random() - 0.5) * 50,
+                    y + (Math.random() - 0.5) * 30
+                );
+                ctx.stroke();
+            }
+
+            // Forehead wrinkles
+            for (let i = 0; i < 5; i++) {
+                const y = cy - 160 + i * 18;
+                ctx.strokeStyle = `rgba(50, 30, 20, ${0.2 + i * 0.05})`;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(cx - 120 + i * 10, y);
+                ctx.quadraticCurveTo(cx, y - 5 + i * 2, cx + 120 - i * 10, y);
+                ctx.stroke();
+            }
+
+            // Eyebrows - angry
+            ctx.strokeStyle = '#1a0a0a';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(cx - eyeSpacing - 50, eyeY - 55);
+            ctx.quadraticCurveTo(cx - eyeSpacing - 10, eyeY - 80, cx - eyeSpacing + 20, eyeY - 55);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(cx + eyeSpacing + 50, eyeY - 55);
+            ctx.quadraticCurveTo(cx + eyeSpacing + 10, eyeY - 80, cx + eyeSpacing - 20, eyeY - 55);
+            ctx.stroke();
+
+            // Tear drops
+            ctx.fillStyle = 'rgba(100, 0, 0, 0.3)';
+            for (let i = 0; i < 4; i++) {
+                const tx = cx + (i < 2 ? -eyeSpacing : eyeSpacing) + (i % 2 === 0 ? -15 : 15);
+                const ty = eyeY + 50 + i * 15;
+                ctx.beginPath();
+                ctx.ellipse(tx, ty, 4, 12 + i * 3, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Add some fog/glow around the face
+            const glowGrad = ctx.createRadialGradient(cx, cy, 50, cx, cy, r + 80);
+            glowGrad.addColorStop(0, 'rgba(80, 20, 20, 0)');
+            glowGrad.addColorStop(0.5, 'rgba(60, 10, 10, 0.05)');
+            glowGrad.addColorStop(1, 'rgba(30, 0, 0, 0.2)');
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, r + 80, r + 100, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Texture for skin - fine noise
+            const imageData = ctx.getImageData(0, 0, 1024, 1024);
+            const data = imageData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                const noise = (Math.random() - 0.5) * 6;
+                data[i] = Math.max(0, Math.min(255, data[i] + noise));
+                data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise * 0.8));
+                data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise * 0.6));
+            }
+            ctx.putImageData(imageData, 0, 0);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+
+        // ─── Create Scene ───
+        function createScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050508);
+            scene.fog = new THREE.FogExp2(0x050508, 0.035);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 20);
+            camera.position.set(0, 0.15, 2.5);
+            camera.lookAt(0, 0, -1);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                powerPreference: "high-performance",
+                alpha: false
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // ─── Room ───
+            const roomGeometry = new THREE.BoxGeometry(6, 4, 6);
+            const roomMaterials = [
+                new THREE.MeshStandardMaterial({ color: 0x1a1a22, roughness: 0.9, metalness: 0.1, side: THREE.BackSide }),
+                new THREE.MeshStandardMaterial({ color: 0x1a1a22, roughness: 0.9, metalness: 0.1, side: THREE.BackSide }),
+                new THREE.MeshStandardMaterial({ color: 0x22222a, roughness: 0.8, metalness: 0.1, side: THREE.BackSide }),
+                new THREE.MeshStandardMaterial({ color: 0x22222a, roughness: 0.8, metalness: 0.1, side: THREE.BackSide }),
+                new THREE.MeshStandardMaterial({ color: 0x181820, roughness: 0.9, metalness: 0.1, side: THREE.BackSide }),
+                new THREE.MeshStandardMaterial({ color: 0x181820, roughness: 0.9, metalness: 0.1, side: THREE.BackSide })
+            ];
+            room = new THREE.Mesh(roomGeometry, roomMaterials);
+            room.position.set(0, 0, -0.5);
+            room.receiveShadow = true;
+            scene.add(room);
+
+            // Floor details - subtle
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x1a1a22,
+                roughness: 0.95,
+                metalness: 0.0,
+                side: THREE.DoubleSide
+            });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 5.8), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(0, -1.95, -0.5);
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // ─── Lighting ───
+            // Ambient - very dim
+            const ambientLight = new THREE.AmbientLight(0x222244, 0.15);
+            scene.add(ambientLight);
+
+            // Main light - flickering
+            const mainLight = new THREE.PointLight(0xff8844, 0.6, 8);
+            mainLight.position.set(0.5, 1.5, 0.5);
+            mainLight.castShadow = true;
+            scene.add(mainLight);
+
+            const mainLight2 = new THREE.PointLight(0x4466ff, 0.2, 6);
+            mainLight2.position.set(-0.5, 0.5, -0.5);
+            scene.add(mainLight2);
+
+            // Rim light
+            const rimLight = new THREE.DirectionalLight(0x8866ff, 0.15);
+            rimLight.position.set(-1, 0.5, -1);
+            scene.add(rimLight);
+
+            // ─── Volumetric Fog Particles ───
+            const particleCount = 400;
+            const particleGeo = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const sizes = new Float32Array(particleCount);
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 8;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 4;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 6 - 1;
+                sizes[i] = 0.02 + Math.random() * 0.06;
+            }
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            particleGeo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+            const particleMat = new THREE.PointsMaterial({
+                color: 0x8888aa,
+                size: 0.04,
+                transparent: true,
+                opacity: 0.15,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                sizeAttenuation: true
+            });
+            fogParticles = new THREE.Points(particleGeo, particleMat);
+            fogParticles.position.set(0, 0, 0);
+            scene.add(fogParticles);
+
+            // ─── Face (hidden initially) ───
+            const faceTexture2 = generateFaceTexture();
+            faceTexture = faceTexture2;
+
+            const faceMat = new THREE.MeshStandardMaterial({
+                map: faceTexture2,
+                roughness: 0.7,
+                metalness: 0.05,
+                side: THREE.DoubleSide,
+                transparent: false,
+                emissive: new THREE.Color(0x220000),
+                emissiveIntensity: 0.1
+            });
+
+            const faceGeo = new THREE.PlaneGeometry(1.8, 2.2, 32, 32);
+            // Slightly deform the plane for a 3D effect
+            const pos = faceGeo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const y = pos.getY(i);
+                const z = (1 - (x * x + y * y) * 0.15) * 0.08;
+                pos.setZ(i, z);
+            }
+            pos.needsUpdate = true;
+            faceGeo.computeVertexNormals();
+
+            faceMesh = new THREE.Mesh(faceGeo, faceMat);
+            faceMesh.position.set(0, 0, -3);
+            faceMesh.scale.set(0.01, 0.01, 0.01);
+            faceMesh.visible = false;
+            scene.add(faceMesh);
+
+            // ─── Post Processing ───
+            composer = new EffectComposer(renderer);
+            const renderPass = new RenderPass(scene, camera);
+            composer.addPass(renderPass);
+
+            const bloomPass = new UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                0.15, 0.3, 0.1
+            );
+            composer.addPass(bloomPass);
+
+            // RGB Shift for glitch
+            const rgbShiftPass = new ShaderPass(RGBShiftShader);
+            rgbShiftPass.uniforms['amount'].value = 0.0;
+            composer.addPass(rgbShiftPass);
+
+            // ─── Resize ───
+            window.addEventListener('resize', () => {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+                composer.setSize(w, h);
+            });
+
+            // Store lights for later
+            scene.userData = { mainLight, mainLight2, rimLight };
+        }
+
+        // ─── Animation Loop ───
+        let animFrameId = null;
+        let lastTime = 0;
+
+        function animate(time) {
+            animFrameId = requestAnimationFrame(animate);
+            const delta = Math.min((time - lastTime) / 1000, 0.05);
+            lastTime = time;
+
+            if (!isExperienceRunning) {
+                composer.render();
+                return;
+            }
+
+            // Camera sway
+            cameraSway += delta * 0.15;
+            const swayX = Math.sin(cameraSway * 0.7) * 0.003;
+            const swayY = Math.sin(cameraSway * 0.5 + 0.5) * 0.002;
+
+            if (!isJumpscareDone) {
+                camera.position.x = swayX;
+                camera.position.y = 0.15 + swayY;
+                camera.lookAt(0, 0.05, -1);
+
+                // Subtle light flicker
+                const light = scene.userData.mainLight;
+                if (light) {
+                    const flicker = 0.7 + Math.sin(time / 1000 * 2.3) * 0.05 + Math.sin(time / 1000 * 5.1) * 0.03;
+                    light.intensity = 0.4 + flicker * 0.15 + tensionLevel * 0.2;
+                }
+
+                // Fog particles drift
+                if (fogParticles) {
+                    fogParticles.rotation.y += delta * 0.005;
+                    const pos = fogParticles.geometry.attributes.position;
+                    for (let i = 0; i < pos.count; i++) {
+                        const idx = i * 3;
+                        pos.array[idx + 1] += Math.sin(time / 1000 + i) * delta * 0.001;
+                        pos.array[idx] += Math.cos(time / 1000 * 0.7 + i * 0.5) * delta * 0.001;
+                        if (pos.array[idx + 1] > 2) pos.array[idx + 1] = -2;
+                        if (pos.array[idx + 1] < -2) pos.array[idx + 1] = 2;
+                        if (pos.array[idx] > 4) pos.array[idx] = -4;
+                        if (pos.array[idx] < -4) pos.array[idx] = 4;
+                    }
+                    pos.needsUpdate = true;
+                }
+
+                // Face animation (if visible)
+                if (faceMesh && faceMesh.visible) {
+                    const s = faceMesh.scale.x;
+                    if (s < 1) {
+                        const newS = Math.min(s + delta * 8, 1);
+                        faceMesh.scale.set(newS, newS, newS);
+                        faceMesh.position.z = -3 + (1 - newS) * 2;
+                    }
+                }
+            }
+
+            composer.render();
+        }
+
+        // ─── Jumpscare ───
+        function triggerJumpscare() {
+            if (isJumpscareTriggered) return;
+            isJumpscareTriggered = true;
+
+            // Stop tension building
+            if (tensionInterval) {
+                clearInterval(tensionInterval);
+                tensionInterval = null;
+            }
+            fakeScareTimers.forEach(t => clearTimeout(t));
+            fakeScareTimers = [];
+
+            // Flash
+            flash.classList.add('active');
+            setTimeout(() => flash.classList.remove('active'), 200);
+
+            // Bass impact
+            soundEngine.createBassImpact(0.9);
+
+            // Scream
+            soundEngine.createScream(0.8);
+
+            // Show face
+            if (faceMesh) {
+                faceMesh.visible = true;
+                faceMesh.scale.set(0.01, 0.01, 0.01);
+                faceMesh.position.set(0, 0.05, -3);
+                // Add random rotation
+                faceMesh.rotation.z = (Math.random() - 0.5) * 0.05;
+            }
+
+            // Camera shake
+            let shakeIntensity = 0.08;
+            const shakeDuration = 0.8;
+            const shakeStart = performance.now();
+
+            function doShake() {
+                const elapsed = (performance.now() - shakeStart) / 1000;
+                if (elapsed > shakeDuration) {
+                    camera.position.set(0, 0.15, 2.5);
+                    camera.lookAt(0, 0, -1);
+                    return;
+                }
+                const intensity = shakeIntensity * (1 - elapsed / shakeDuration);
+                camera.position.x = (Math.random() - 0.5) * intensity * 2;
+                camera.position.y = 0.15 + (Math.random() - 0.5) * intensity * 1.5;
+                camera.position.z = 2.5 + (Math.random() - 0.5) * intensity * 0.5;
+                camera.lookAt(
+                    (Math.random() - 0.5) * intensity * 0.5,
+                    0.05 + (Math.random() - 0.5) * intensity * 0.3,
+                    -1
+                );
+                requestAnimationFrame(doShake);
+            }
+            doShake();
+
+            // Glitch effect
+            let glitchCount = 0;
+            const glitchInterval = setInterval(() => {
+                if (glitchCount > 6) {
+                    clearInterval(glitchInterval);
+                    glitchOverlay.classList.remove('active');
+                    return;
+                }
+                glitchOverlay.classList.add('active');
+                setTimeout(() => glitchOverlay.classList.remove('active'), 50 + Math.random() * 80);
+                // RGB shift
+                const shiftPass = composer.passes.find(p => p instanceof ShaderPass && p.uniforms && p.uniforms
+                .amount);
+                if (shiftPass) {
+                    shiftPass.uniforms['amount'].value = 0.02 + Math.random() * 0.04;
+                    setTimeout(() => {
+                        shiftPass.uniforms['amount'].value = 0;
+                    }, 100);
+                }
+                // Glitch sound
+                soundEngine.createGlitchSound(0.15);
+                glitchCount++;
+            }, 120 + Math.random() * 100);
+
+            // Show text with voice
+            setTimeout(() => {
+                jumpscareText.classList.add('show');
+
+                // Play distorted voice
+                const voices = speechSynthesis.getVoices();
+                const utterance = new SpeechSynthesisUtterance('من رضا هستم!');
+                utterance.lang = 'fa-IR';
+                utterance.rate = 0.45;
+                utterance.pitch = 0.3;
+                utterance.volume = 1.0;
+
+                // Try to find a deep voice
+                const deepVoice = voices.find(v => v.lang.includes('fa') && v.name.includes('Deep')) ||
+                    voices.find(v => v.lang.includes('ar')) ||
+                    voices.find(v => v.lang.includes('en') && v.name.toLowerCase().includes('male')) ||
+                    voices[0];
+                if (deepVoice) utterance.voice = deepVoice;
+
+                // Add distortion via Web Audio - we can't directly process speech synthesis output
+                // So we add a low drone + noise alongside
+                const drone = soundEngine.createTone(55, 2.0, 0.2, 'sawtooth', 0.05, 0.3);
+                const drone2 = soundEngine.createTone(82, 2.0, 0.1, 'square', 0.05, 0.3);
+                const noise = soundEngine.createNoise(2.0, 0.15);
+
+                speechSynthesis.speak(utterance);
+
+                // Text glitch
+                let textGlitchCount = 0;
+                const textGlitchInterval = setInterval(() => {
+                    if (textGlitchCount > 8) {
+                        clearInterval(textGlitchInterval);
+                        return;
+                    }
+                    jumpscareText.style.transform = `translate(-50%, -50%) scale(${1 + (Math.random() - 0.5) * 0.05}) rotate(${(Math.random() - 0.5) * 3}deg)`;
+                    jumpscareText.style.textShadow =
+                        `0 0 ${20 + Math.random() * 40}px rgba(255,0,0,${0.5 + Math.random() * 0.5}), 0 0 ${40 + Math.random() * 80}px rgba(255,0,0,0.3)`;
+                    setTimeout(() => {
+                        jumpscareText.style.transform = 'translate(-50%, -50%) scale(1) rotate(0deg)';
+                    }, 100);
+                    textGlitchCount++;
+                }, 150);
+
+                setTimeout(() => {
+                    clearInterval(textGlitchInterval);
+                }, 2000);
+
+            }, 300);
+
+            // Heartbeat speeds up
+            if (heartbeat) {
+                heartbeat.stop();
+            }
+            heartbeat = soundEngine.createHeartbeat(160);
+
+            // End screen after delay
+            setTimeout(() => {
+                isJumpscareDone = true;
+                // Fade out
+                const fadeOut = () => {
+                    const overlay = document.createElement('div');
+                    overlay.style.cssText = `
+                            position: fixed; top:0; left:0; width:100%; height:100%;
+                            background: #000; z-index: 15; pointer-events: none;
+                            opacity: 0; transition: opacity 0.8s ease;
+                        `;
+                    document.body.appendChild(overlay);
+                    requestAnimationFrame(() => {
+                        overlay.style.opacity = '1';
+                    });
+                    setTimeout(() => {
+                        endScreen.style.display = 'flex';
+                        setTimeout(() => {
+                            overlay.style.opacity = '0';
+                            setTimeout(() => overlay.remove(), 800);
+                        }, 300);
+                    }, 900);
+                };
+                fadeOut();
+
+                // Stop heartbeat
+                if (heartbeat) {
+                    heartbeat.stop();
+                    heartbeat = null;
+                }
+
+                // Stop wind
+                if (windSound) {
+                    windSound.source.stop();
+                    windSound = null;
+                }
+                if (breathSound) {
+                    breathSound.source.stop();
+                    breathSound = null;
+                }
+
+            }, 2500);
+
+            // Bloom intensity spike
+            const bloomPass2 = composer.passes.find(p => p instanceof UnrealBloomPass);
+            if (bloomPass2) {
+                bloomPass2.strength = 0.8;
+                setTimeout(() => {
+                    bloomPass2.strength = 0.15;
+                }, 600);
+            }
+        }
+
+        // ─── Tension Building ───
+        function startTensionBuilding() {
+            tensionLevel = 0;
+            fakeScareCount = 0;
+
+            // Start wind
+            windSound = soundEngine.createWind(60);
+
+            // Start ambient breath
+            breathSound = soundEngine.createBreath(10);
+
+            // Start heartbeat (slow)
+            heartbeat = soundEngine.createHeartbeat(70);
+
+            // Ambient drone
+            const drone = soundEngine.createTone(70, 30, 0.05, 'sine', 2, 2);
+            const drone2 = soundEngine.createTone(90, 30, 0.03, 'sine', 2, 2);
+
+            // Tension increases over time
+            let tensionTimer = 0;
+            tensionInterval = setInterval(() => {
+                tensionTimer += 1;
+                tensionLevel = Math.min(tensionTimer / 12, 1);
+
+                // Gradually speed up heartbeat
+                if (heartbeat) {
+                    const bpm = 70 + tensionLevel * 50;
+                    heartbeat.stop();
+                    heartbeat = soundEngine.createHeartbeat(bpm);
+                }
+
+                // Random subtle events
+                if (tensionLevel > 0.2 && Math.random() < 0.15 * tensionLevel) {
+                    // Subtle sound
+                    soundEngine.createFootstep(0.05 + tensionLevel * 0.05);
+                }
+
+                if (tensionLevel > 0.3 && Math.random() < 0.08 * tensionLevel) {
+                    // Light flicker
+                    const light = scene.userData.mainLight;
+                    if (light) {
+                        const orig = light.intensity;
+                        light.intensity = 0.1;
+                        setTimeout(() => {
+                            light.intensity = orig;
+                        }, 100 + Math.random() * 150);
+                    }
+                }
+
+                if (tensionLevel > 0.4 && Math.random() < 0.05 * tensionLevel) {
+                    // Shadow pass - move a dark shape across the scene
+                    // We'll just do a subtle visual effect
+                    const overlay = document.createElement('div');
+                    overlay.style.cssText = `
+                            position: fixed; top:0; left:-100%; width:60%; height:100%;
+                            background: rgba(0,0,0,0.3); z-index: 0; pointer-events: none;
+                            transition: left 0.8s ease;
+                        `;
+                    document.body.appendChild(overlay);
+                    requestAnimationFrame(() => {
+                        overlay.style.left = '100%';
+                    });
+                    setTimeout(() => {
+                        overlay.remove();
+                    }, 1000);
+                }
+
+                // Fake scares
+                if (tensionLevel > 0.5 && fakeScareCount < 3 && Math.random() < 0.06 * tensionLevel) {
+                    fakeScareCount++;
+                    triggerFakeScare();
+                }
+
+                // Breathing sound intensity
+                if (breathSound) {
+                    breathSound.gain.gain.value = 0.05 + tensionLevel * 0.1;
+                }
+
+                // Ambient light changes
+                const light2 = scene.userData.mainLight2;
+                if (light2) {
+                    light2.intensity = 0.1 + tensionLevel * 0.25;
+                }
+
+                // Check if it's time for the main jumpscare
+                const minTime = 6;
+                const maxTime = 14;
+                const targetTime = minTime + Math.random() * (maxTime - minTime);
+
+                if (tensionTimer > targetTime && !isJumpscareTriggered) {
+                    // Random delay of 0-2 seconds for unpredictability
+                    const delay = Math.random() * 2000;
+                    setTimeout(() => {
+                        if (!isJumpscareTriggered) {
+                            triggerJumpscare();
+                        }
+                    }, delay);
+
+                    // Clear interval so we don't trigger multiple times
+                    clearInterval(tensionInterval);
+                    tensionInterval = null;
+                }
+
+                // If taking too long, force it
+                if (tensionTimer > 18 && !isJumpscareTriggered) {
+                    setTimeout(() => {
+                        if (!isJumpscareTriggered) {
+                            triggerJumpscare();
+                        }
+                    }, 500);
+                    clearInterval(tensionInterval);
+                    tensionInterval = null;
+                }
+
+            }, 1000);
+
+            // Also schedule some fake scares at specific times
+            const fakeSchedule = [
+                { time: 3 + Math.random() * 2, intensity: 0.3 },
+                { time: 5 + Math.random() * 2, intensity: 0.5 },
+                { time: 8 + Math.random() * 2, intensity: 0.7 },
+            ];
+
+            fakeSchedule.forEach((item) => {
+                const timer = setTimeout(() => {
+                    if (!isJumpscareTriggered && tensionLevel > item.intensity) {
+                        triggerFakeScare();
+                    }
+                }, item.time * 1000);
+                fakeScareTimers.push(timer);
+            });
+        }
+
+        // ─── Fake Scare ───
+        function triggerFakeScare() {
+            if (isJumpscareTriggered) return;
+
+            // Quick flash
+            flash.classList.add('active');
+            setTimeout(() => flash.classList.remove('active'), 80);
+
+            // Quick sound
+            soundEngine.createGlitchSound(0.2);
+
+            // Slight camera shake
+            const origX = camera.position.x;
+            const origY = camera.position.y;
+            camera.position.x += (Math.random() - 0.5) * 0.05;
+            camera.position.y += (Math.random() - 0.5) * 0.03;
+            setTimeout(() => {
+                camera.position.x = origX;
+                camera.position.y = origY;
+            }, 100);
+
+            // Subtle RGB shift
+            const shiftPass = composer.passes.find(p => p instanceof ShaderPass && p.uniforms && p.uniforms.amount);
+            if (shiftPass) {
+                shiftPass.uniforms['amount'].value = 0.01;
+                setTimeout(() => {
+                    shiftPass.uniforms['amount'].value = 0;
+                }, 150);
+            }
+
+            // Quick shadow/darkness
+            const darkOverlay = document.createElement('div');
+            darkOverlay.style.cssText = `
+                    position: fixed; top:0; left:0; width:100%; height:100%;
+                    background: rgba(0,0,0,0.15); z-index: 1; pointer-events: none;
+                    opacity: 0; transition: opacity 0.1s ease;
+                `;
+            document.body.appendChild(darkOverlay);
+            requestAnimationFrame(() => {
+                darkOverlay.style.opacity = '1';
+            });
+            setTimeout(() => {
+                darkOverlay.style.opacity = '0';
+                setTimeout(() => darkOverlay.remove(), 200);
+            }, 150);
+
+            // Heartbeat spike
+            if (heartbeat) {
+                // Just a quick visual indicator
+                heartbeatIndicator.style.opacity = '1';
+                setTimeout(() => {
+                    heartbeatIndicator.style.opacity = '0.3';
+                }, 300);
+            }
+
+            // Subtle sound
+            soundEngine.createFootstep(0.08);
+        }
+
+        // ─── Start Experience ───
+        function startExperience() {
+            if (isExperienceRunning) return;
+
+            initAudio();
+            soundEngine = new SoundEngine(audioCtx);
+
+            // Hide start button
+            startBtn.style.display = 'none';
+
+            // Show heartbeat indicator
+            heartbeatIndicator.style.opacity = '0.3';
+
+            isExperienceRunning = true;
+
+            // Start tension building after a short delay
+            setTimeout(() => {
+                startTensionBuilding();
+            }, 500);
+        }
+
+        // ─── Init ───
+        function init() {
+            createScene();
+
+            // Hide loading
+            setTimeout(() => {
+                loading.classList.add('hidden');
+                setTimeout(() => {
+                    loading.style.display = 'none';
+                }, 800);
+            }, 600);
+
+            // Pre-warm audio
+            document.addEventListener('click', () => {
+                initAudio();
+                // Pre-warm by playing a silent sound
+                const buffer = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+                const source = audioCtx.createBufferSource();
+                source.buffer = buffer;
+                source.connect(audioCtx.destination);
+                source.start();
+            }, { once: true });
+
+            // Start button
+            startBtn.addEventListener('click', () => {
+                initAudio();
+                startExperience();
+            });
+
+            // Touch support for mobile
+            startBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                initAudio();
+                startExperience();
+            });
+
+            // Start animation
+            animate(0);
+
+            // Pre-generate face texture
+            setTimeout(() => {
+                if (!faceTexture) {
+                    faceTexture = generateFaceTexture();
+                    if (faceMesh) {
+                        faceMesh.material.map = faceTexture;
+                        faceMesh.material.needsUpdate = true;
+                    }
+                }
+            }, 100);
+
+            // Pre-load speech synthesis voices
+            if ('speechSynthesis' in window) {
+                speechSynthesis.getVoices();
+                speechSynthesis.onvoiceschanged = () => {
+                    speechSynthesis.getVoices();
+                };
+            }
+        }
+
+        // ─── Handle visibility change ───
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && isExperienceRunning && !isJumpscareDone) {
+                // Pause audio if needed
+            }
+        });
+
+        // ─── Start ───
+        init();
+
+        // ─── Prevent context menu ───
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        console.log('👻 وارد اتاق تاریک شدی...');
+    </script>
+</body>
+</html>
